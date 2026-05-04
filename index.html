@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>我的資產追蹤</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0f0f11;
+    --surface: #1a1a1e;
+    --surface2: #222228;
+    --border: #2e2e38;
+    --text: #f0f0f0;
+    --muted: #888899;
+    --hint: #55556a;
+    --green: #2ecc8a;
+    --green-dim: #1a4d37;
+    --red: #ff5f5f;
+    --red-dim: #4d1f1f;
+    --blue: #4f9eff;
+    --amber: #f5a623;
+    --purple: #a78bfa;
+    --teal: #2dd4bf;
+    --mono: 'DM Mono', monospace;
+    --sans: 'Noto Sans TC', sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: var(--sans); min-height: 100vh; }
+
+  /* Layout */
+  .container { max-width: 900px; margin: 0 auto; padding: 2rem 1.5rem; }
+  header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 2.5rem; }
+  .logo { font-family: var(--mono); font-size: 13px; color: var(--muted); letter-spacing: 0.08em; }
+  .logo span { color: var(--green); }
+  .last-update { font-family: var(--mono); font-size: 12px; color: var(--hint); text-align: right; }
+
+  /* Total card */
+  .total-card {
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 2rem;
+    margin-bottom: 1.5rem;
+    background: var(--surface);
+    position: relative;
+    overflow: hidden;
+  }
+  .total-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, var(--green), var(--teal), var(--blue));
+  }
+  .total-label { font-size: 13px; color: var(--muted); margin-bottom: 0.5rem; letter-spacing: 0.05em; }
+  .total-value { font-family: var(--mono); font-size: 40px; font-weight: 500; color: var(--text); letter-spacing: -0.02em; }
+  .total-change { font-family: var(--mono); font-size: 14px; margin-top: 0.5rem; }
+  .total-change.pos { color: var(--green); }
+  .total-change.neg { color: var(--red); }
+
+  /* Stats row */
+  .stats-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 1.5rem; }
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1rem 1.25rem;
+  }
+  .stat-label { font-size: 12px; color: var(--muted); margin-bottom: 6px; letter-spacing: 0.04em; }
+  .stat-value { font-family: var(--mono); font-size: 20px; font-weight: 500; }
+  .stat-value.pos { color: var(--green); }
+  .stat-value.neg { color: var(--red); }
+  .stat-value.neutral { color: var(--text); }
+
+  /* Section */
+  .section-header { display: flex; justify-content: space-between; align-items: center; margin: 2rem 0 1rem; }
+  .section-title { font-size: 13px; color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase; }
+  .refresh-btn {
+    font-family: var(--mono);
+    font-size: 12px;
+    padding: 6px 14px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .refresh-btn:hover { border-color: var(--green); color: var(--green); }
+  .refresh-btn svg { transition: transform 0.5s; }
+  .refresh-btn.spinning svg { transform: rotate(360deg); }
+
+  /* Allocation bar */
+  .alloc-bar { display: flex; height: 8px; border-radius: 99px; overflow: hidden; margin-bottom: 0.75rem; gap: 2px; }
+  .alloc-segment { height: 100%; border-radius: 99px; transition: width 0.6s ease; }
+  .alloc-legend { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 1.5rem; }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+  .legend-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+
+  /* Asset table */
+  .asset-table { width: 100%; border-collapse: collapse; }
+  .asset-table thead tr { border-bottom: 1px solid var(--border); }
+  .asset-table th {
+    font-size: 11px;
+    color: var(--hint);
+    font-weight: 400;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding: 0.5rem 1rem;
+    text-align: left;
+  }
+  .asset-table th:last-child, .asset-table th:nth-child(3), .asset-table th:nth-child(4) { text-align: right; }
+  .asset-table tbody tr {
+    border-bottom: 1px solid var(--border);
+    transition: background 0.15s;
+    cursor: pointer;
+  }
+  .asset-table tbody tr:hover { background: var(--surface2); }
+  .asset-table td { padding: 1rem; font-size: 14px; vertical-align: middle; }
+  .asset-table td:last-child, .asset-table td:nth-child(3), .asset-table td:nth-child(4) { text-align: right; }
+
+  .asset-name-cell { display: flex; align-items: center; gap: 12px; }
+  .asset-icon {
+    width: 38px; height: 38px; border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px; flex-shrink: 0;
+  }
+  .asset-name { font-weight: 500; font-size: 14px; color: var(--text); }
+  .asset-sub { font-size: 12px; color: var(--muted); margin-top: 2px; font-family: var(--mono); }
+
+  .tag {
+    font-size: 11px; font-family: var(--mono);
+    padding: 3px 8px; border-radius: 6px;
+    display: inline-block;
+  }
+  .tag-blue { background: rgba(79,158,255,0.12); color: var(--blue); border: 1px solid rgba(79,158,255,0.2); }
+  .tag-amber { background: rgba(245,166,35,0.12); color: var(--amber); border: 1px solid rgba(245,166,35,0.2); }
+  .tag-green { background: rgba(46,204,138,0.12); color: var(--green); border: 1px solid rgba(46,204,138,0.2); }
+  .tag-purple { background: rgba(167,139,250,0.12); color: var(--purple); border: 1px solid rgba(167,139,250,0.2); }
+  .tag-teal { background: rgba(45,212,191,0.12); color: var(--teal); border: 1px solid rgba(45,212,191,0.2); }
+  .tag-gray { background: rgba(136,136,153,0.12); color: var(--muted); border: 1px solid rgba(136,136,153,0.2); }
+
+  .val { font-family: var(--mono); font-size: 14px; }
+  .chg { font-family: var(--mono); font-size: 13px; }
+  .chg.pos { color: var(--green); }
+  .chg.neg { color: var(--red); }
+  .chg.flat { color: var(--hint); }
+
+  .pct-bar-wrap { display: flex; align-items: center; gap: 8px; justify-content: flex-end; }
+  .pct-bar { height: 4px; border-radius: 99px; background: var(--border); width: 60px; overflow: hidden; }
+  .pct-bar-fill { height: 100%; border-radius: 99px; background: var(--green); transition: width 0.6s ease; }
+
+  /* Edit modal */
+  .modal-overlay {
+    display: none;
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.7);
+    z-index: 100;
+    align-items: center; justify-content: center;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 2rem;
+    width: 420px;
+    max-width: 90vw;
+  }
+  .modal-title { font-size: 16px; font-weight: 500; margin-bottom: 1.5rem; }
+  .field { margin-bottom: 1rem; }
+  .field label { font-size: 12px; color: var(--muted); display: block; margin-bottom: 6px; letter-spacing: 0.04em; }
+  .field input {
+    width: 100%; padding: 10px 12px;
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: 8px; color: var(--text);
+    font-family: var(--mono); font-size: 14px;
+    outline: none; transition: border-color 0.2s;
+  }
+  .field input:focus { border-color: var(--green); }
+  .modal-btns { display: flex; gap: 10px; margin-top: 1.5rem; justify-content: flex-end; }
+  .btn-save {
+    padding: 8px 20px; border-radius: 8px;
+    background: var(--green); color: #000;
+    border: none; font-size: 14px; font-weight: 500;
+    cursor: pointer; transition: opacity 0.2s;
+  }
+  .btn-save:hover { opacity: 0.85; }
+  .btn-cancel {
+    padding: 8px 20px; border-radius: 8px;
+    background: transparent; color: var(--muted);
+    border: 1px solid var(--border); font-size: 14px;
+    cursor: pointer;
+  }
+  .btn-cancel:hover { border-color: var(--muted); }
+
+  /* Footer */
+  footer { text-align: center; margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--border); }
+  footer p { font-size: 12px; color: var(--hint); font-family: var(--mono); }
+
+  @media (max-width: 600px) {
+    .total-value { font-size: 28px; }
+    .stats-row { grid-template-columns: repeat(2, 1fr); }
+    .asset-table th:nth-child(3), .asset-table td:nth-child(3) { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div>
+      <div class="logo">// <span>asset</span>.tracker</div>
+    </div>
+    <div class="last-update" id="last-update">— 尚未更新 —</div>
+  </header>
+
+  <!-- 總資產 -->
+  <div class="total-card">
+    <div class="total-label">總資產價值（TWD）</div>
+    <div class="total-value" id="total-value">載入中...</div>
+    <div class="total-change" id="total-change"></div>
+  </div>
+
+  <!-- 統計 -->
+  <div class="stats-row">
+    <div class="stat-card">
+      <div class="stat-label">資產類別</div>
+      <div class="stat-value neutral" id="stat-count">6 類</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">今日損益</div>
+      <div class="stat-value pos" id="stat-today">+0.00%</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">總損益</div>
+      <div class="stat-value pos" id="stat-total-pnl">+0.00%</div>
+    </div>
+  </div>
+
+  <!-- 配置比例 -->
+  <div class="section-header">
+    <div class="section-title">配置比例</div>
+  </div>
+  <div class="alloc-bar" id="alloc-bar"></div>
+  <div class="alloc-legend" id="alloc-legend"></div>
+
+  <!-- 明細 -->
+  <div class="section-header">
+    <div class="section-title">資產明細</div>
+    <button class="refresh-btn" id="refresh-btn" onclick="refreshAll()">
+      <svg id="refresh-icon" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M13.5 2.5A7 7 0 1 0 14.5 9"/>
+        <polyline points="14.5,2 14.5,6 10.5,6"/>
+      </svg>
+      更新即時價格
+    </button>
+  </div>
+
+  <table class="asset-table">
+    <thead>
+      <tr>
+        <th>資產</th>
+        <th>類別</th>
+        <th>今日漲跌</th>
+        <th>現值（TWD）</th>
+        <th style="text-align:right">佔比</th>
+      </tr>
+    </thead>
+    <tbody id="asset-tbody"></tbody>
+  </table>
+
+  <footer>
+    <p>點擊任一列可編輯資產數值 ・ 資料僅儲存於本裝置</p>
+  </footer>
+</div>
+
+<!-- 編輯 Modal -->
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <div class="modal-title" id="modal-title">編輯資產</div>
+    <div class="field">
+      <label>資產名稱</label>
+      <input type="text" id="edit-name" />
+    </div>
+    <div class="field">
+      <label>持有細項（例：2330 × 100股、BTC × 0.5）</label>
+      <input type="text" id="edit-sub" />
+    </div>
+    <div class="field">
+      <label>現值（TWD，請填入最新評估金額）</label>
+      <input type="number" id="edit-value" />
+    </div>
+    <div class="field">
+      <label>今日漲跌幅（%，例：1.23 或 -0.5，保險類填 0）</label>
+      <input type="number" id="edit-change" step="0.01" />
+    </div>
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closeModal()">取消</button>
+      <button class="btn-save" onclick="saveEdit()">儲存</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// =====================
+// 您的資產資料（請修改這裡）
+// =====================
+let assets = [
+  { id: 0, name: '台股 / 美股', sub: '2330 × 1000股・AAPL × 50股', value: 1250000, change: 0.82,  tag: 'tag-blue',   tagText: '股票', color: '#4f9eff', icon: '📈' },
+  { id: 1, name: '加密貨幣',    sub: 'BTC × 0.3・ETH × 2.0',       value: 480000,  change: -1.24,  tag: 'tag-amber',  tagText: '加密', color: '#f5a623', icon: '₿'  },
+  { id: 2, name: 'ETF',         sub: '0050 × 500股・VOO × 20股',    value: 620000,  change: 0.41,   tag: 'tag-green',  tagText: 'ETF',  color: '#2ecc8a', icon: '📊' },
+  { id: 3, name: '外匯',        sub: 'USD 5000・JPY 200000',         value: 280000,  change: 0.15,   tag: 'tag-gray',   tagText: '外匯', color: '#888899', icon: '💱' },
+  { id: 4, name: '基金',        sub: '富蘭克林科技・摩根新興市場',  value: 850000,  change: 0.33,   tag: 'tag-purple', tagText: '基金', color: '#a78bfa', icon: '📋' },
+  { id: 5, name: '投資型保險',  sub: '富邦人壽增額壽險',            value: 367250,  change: 0,      tag: 'tag-teal',   tagText: '保險', color: '#2dd4bf', icon: '🛡' },
+];
+
+// 前一天總值（用於計算總損益，您可以修改）
+const COST_BASIS = 3600000;
+
+let editIndex = -1;
+
+function totalValue() { return assets.reduce((s, a) => s + a.value, 0); }
+
+function fmt(n) {
+  return 'NT$ ' + Math.round(n).toLocaleString('zh-TW');
+}
+
+function render() {
+  const total = totalValue();
+
+  // 總資產
+  document.getElementById('total-value').textContent = fmt(total);
+
+  // 今日損益（加權平均）
+  const todayPnl = assets.reduce((s, a) => s + a.change * (a.value / total), 0);
+  const todayEl = document.getElementById('total-change');
+  const todayAmt = total * (todayPnl / 100);
+  todayEl.textContent = (todayPnl >= 0 ? '▲ +' : '▼ ') + fmt(Math.abs(todayAmt)) + '（今日 ' + (todayPnl >= 0 ? '+' : '') + todayPnl.toFixed(2) + '%）';
+  todayEl.className = 'total-change ' + (todayPnl >= 0 ? 'pos' : 'neg');
+
+  // 統計
+  const totalPnl = ((total - COST_BASIS) / COST_BASIS * 100);
+  document.getElementById('stat-today').textContent = (todayPnl >= 0 ? '+' : '') + todayPnl.toFixed(2) + '%';
+  document.getElementById('stat-today').className = 'stat-value ' + (todayPnl >= 0 ? 'pos' : 'neg');
+  document.getElementById('stat-total-pnl').textContent = (totalPnl >= 0 ? '+' : '') + totalPnl.toFixed(2) + '%';
+  document.getElementById('stat-total-pnl').className = 'stat-value ' + (totalPnl >= 0 ? 'pos' : 'neg');
+
+  // 配置比例列
+  const bar = document.getElementById('alloc-bar');
+  const leg = document.getElementById('alloc-legend');
+  bar.innerHTML = '';
+  leg.innerHTML = '';
+  assets.forEach(a => {
+    const pct = (a.value / total * 100).toFixed(1);
+    const seg = document.createElement('div');
+    seg.className = 'alloc-segment';
+    seg.style.width = pct + '%';
+    seg.style.background = a.color;
+    bar.appendChild(seg);
+    leg.innerHTML += `<div class="legend-item"><div class="legend-dot" style="background:${a.color}"></div>${a.name.split(' ')[0]} ${pct}%</div>`;
+  });
+
+  // 資產列表
+  const tbody = document.getElementById('asset-tbody');
+  tbody.innerHTML = '';
+  assets.forEach((a, i) => {
+    const pct = (a.value / total * 100);
+    const chgCls = a.change > 0 ? 'pos' : a.change < 0 ? 'neg' : 'flat';
+    const chgTxt = a.change === 0 ? '—' : (a.change > 0 ? '+' : '') + a.change.toFixed(2) + '%';
+    const tr = document.createElement('tr');
+    tr.onclick = () => openModal(i);
+    tr.innerHTML = `
+      <td>
+        <div class="asset-name-cell">
+          <div class="asset-icon" style="background:${a.color}18;font-size:18px">${a.icon}</div>
+          <div>
+            <div class="asset-name">${a.name}</div>
+            <div class="asset-sub">${a.sub}</div>
+          </div>
+        </div>
+      </td>
+      <td><span class="tag ${a.tag}">${a.tagText}</span></td>
+      <td><span class="chg ${chgCls}">${chgTxt}</span></td>
+      <td><span class="val">${fmt(a.value)}</span></td>
+      <td>
+        <div class="pct-bar-wrap">
+          <span style="font-family:var(--mono);font-size:12px;color:var(--muted)">${pct.toFixed(1)}%</span>
+          <div class="pct-bar"><div class="pct-bar-fill" style="width:${pct}%"></div></div>
+        </div>
+      </td>`;
+    tbody.appendChild(tr);
+  });
+
+  // 更新時間
+  document.getElementById('last-update').textContent = '更新：' + new Date().toLocaleString('zh-TW');
+}
+
+function openModal(i) {
+  editIndex = i;
+  const a = assets[i];
+  document.getElementById('modal-title').textContent = '編輯：' + a.name;
+  document.getElementById('edit-name').value = a.name;
+  document.getElementById('edit-sub').value = a.sub;
+  document.getElementById('edit-value').value = a.value;
+  document.getElementById('edit-change').value = a.change;
+  document.getElementById('modal').classList.add('open');
+}
+
+function closeModal() {
+  document.getElementById('modal').classList.remove('open');
+  editIndex = -1;
+}
+
+function saveEdit() {
+  if (editIndex < 0) return;
+  assets[editIndex].name = document.getElementById('edit-name').value;
+  assets[editIndex].sub = document.getElementById('edit-sub').value;
+  assets[editIndex].value = parseFloat(document.getElementById('edit-value').value) || 0;
+  assets[editIndex].change = parseFloat(document.getElementById('edit-change').value) || 0;
+  closeModal();
+  render();
+}
+
+// 更新按鈕（目前模擬；之後可換成真實 API）
+function refreshAll() {
+  const btn = document.getElementById('refresh-btn');
+  const icon = document.getElementById('refresh-icon');
+  btn.disabled = true;
+  icon.style.transition = 'transform 0.6s ease';
+  icon.style.transform = 'rotate(360deg)';
+  setTimeout(() => {
+    icon.style.transition = 'none';
+    icon.style.transform = '';
+    btn.disabled = false;
+    render();
+  }, 700);
+}
+
+// 點擊遮罩關閉
+document.getElementById('modal').addEventListener('click', function(e) {
+  if (e.target === this) closeModal();
+});
+
+render();
+</script>
+</body>
+</html>
